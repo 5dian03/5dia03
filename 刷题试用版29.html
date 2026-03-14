@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能刷题系统 | 简化版（V.0.1.29）</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #165DFF; 
+            --success-color: #00B42A; 
+            --danger-color: #F53F3F;
+            --light-color: #F2F3F5; 
+            --dark-color: #1D2129; 
+            --card-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        body {background:#F7F8FA;font-family:"Microsoft YaHei"}
+        .app-title {background:linear-gradient(135deg,#165DFF,#4080FF);color:white;padding:1.5rem;border-radius:12px;margin-bottom:2rem}
+        .nav-pills {background:white;padding:0.5rem;border-radius:12px;margin-bottom:1.5rem}
+        .nav-pills .nav-link.active {background:var(--primary-color)!important}
+        .card {border:none;border-radius:12px;box-shadow:var(--card-shadow);margin-bottom:1.5rem}
+        .reading-passage {background:#E8F3FF;border-left:4px solid var(--primary-color);padding:1.5rem;border-radius:0 8px 8px 0}
+        .sub-question-card {border-left:3px solid var(--primary-color);background:white;border-radius:0 8px 8px 0;padding:1rem;margin-bottom:1rem}
+        .hidden {display:none!important}
+        .parent-item {background:#E8F3FF!important}
+        .child-item {background:#F9FBFF!important}
+        .fade-in {animation:fadeIn 0.3s}
+        @keyframes fadeIn {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .time-counter {font-size:0.9rem;color:#666;margin-bottom:0.5rem}
+    </style>
+</head>
+<body class="container mt-4 mb-5">
+    <div class="app-title text-center">
+        <h1><i class="fa fa-book"></i> 智能刷题系统试用版</h1>
+        <p>V0.1.29 | 守得云开见月</p>
+    </div>
+
+    <ul class="nav nav-pills justify-content-center" id="mainTab">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#practice-panel">刷题练习</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#wrong-panel">错题训练</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#manage-panel">题库管理</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#stats-panel">统计分析</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- 刷题面板 -->
+        <div class="tab-pane fade show active" id="practice-panel">
+            <div class="card">
+                <div class="card-header">刷题配置</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <label class="form-label">科目</label>
+                            <select id="practice-subject" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">题型</label>
+                            <select id="practice-type" class="form-select">
+                                <option value="all">全部</option>
+                                <option value="选择题">选择题</option>
+                                <option value="英文阅读原文">英文阅读</option>
+                                <option value="数学应用题干">数学应用题</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">题数/套数</label>
+                            <input type="number" id="practice-num" value="1" min="1" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button id="start-practice" class="btn btn-success w-100">开始刷题</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 题目展示区域 -->
+            <div id="question-area" class="hidden">
+                <!-- 父级原文/题干 -->
+                <div id="parent-content-area" class="card mb-4 hidden">
+                    <div class="card-header bg-primary text-white">
+                        <i class="fa fa-book"></i> <span id="parent-type-text">阅读原文</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="parent-content" class="reading-passage"></div>
+                    </div>
+                </div>
+
+                <!-- 子题列表 -->
+                <div id="sub-questions-area" class="mb-4"></div>
+
+                <!-- 操作按钮 -->
+                <div class="text-center gap-3 d-flex justify-content-center">
+                    <button id="show-all-analysis" class="btn btn-info">
+                        <i class="fa fa-lightbulb-o"></i> 查看解析
+                    </button>
+                    <button id="submit-all" class="btn btn-warning">
+                        <i class="fa fa-check"></i> 提交答案
+                    </button>
+                    <button id="next-set" class="btn btn-primary hidden">
+                        <i class="fa fa-chevron-right"></i> 下一套
+                    </button>
+                </div>
+
+                <!-- 解析区域 -->
+                <div id="all-analysis-area" class="hidden card mt-4">
+                    <div class="card-header bg-info text-white">
+                        <i class="fa fa-info-circle"></i> 全部解析
+                    </div>
+                    <div class="card-body" id="all-analysis-content"></div>
+                </div>
+            </div>
+
+            <!-- 答题结果 -->
+            <div id="result-area" class="hidden card text-center mt-4">
+                <div class="card-header bg-success text-white">
+                    <i class="fa fa-check-circle"></i> 答题完成
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-2">
+                            <p class="text-muted mb-1">总题数</p>
+                            <p id="result-total" class="fs-3 fw-bold">0</p>
+                        </div>
+                        <div class="col-md-2">
+                            <p class="text-success mb-1">正确数</p>
+                            <p id="result-correct" class="fs-3 fw-bold">0</p>
+                        </div>
+                        <div class="col-md-2">
+                            <p class="text-danger mb-1">错误数</p>
+                            <p id="result-wrong" class="fs-3 fw-bold">0</p>
+                        </div>
+                        <div class="col-md-2">
+                            <p class="text-primary mb-1">正确率</p>
+                            <p id="result-accuracy" class="fs-3 fw-bold">0%</p>
+                        </div>
+                        <div class="col-md-2">
+                            <p class="text-purple mb-1">总用时</p>
+                            <p id="result-total-time" class="fs-3 fw-bold">0秒</p>
+                        </div>
+                        <div class="col-md-2">
+                            <p class="text-orange mb-1">平均用时</p>
+                            <p id="result-avg-time" class="fs-3 fw-bold">0秒</p>
+                        </div>
+                    </div>
+                    <button id="back-practice" class="btn btn-primary">
+                        <i class="fa fa-arrow-left"></i> 返回刷题配置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 错题训练 -->
+        <div class="tab-pane fade" id="wrong-panel">
+            <div class="card">
+                <div class="card-header">错题训练</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">科目</label>
+                            <select id="wrong-subject" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">题数</label>
+                            <input type="number" id="wrong-num" value="1" min="1" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">&nbsp;</label>
+                            <button id="start-wrong-practice" class="btn btn-danger w-100">开始错题训练</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header bg-danger text-white">错题统计</div>
+                <div class="card-body" id="wrong-stats">
+                    <p class="text-muted text-center">暂无错题数据</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 题库管理（移除批量导入） -->
+        <div class="tab-pane fade" id="manage-panel">
+            <div class="card">
+                <div class="card-header">题目查询</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <label class="form-label">科目</label>
+                            <select id="manage-subject" class="form-select">
+                                <option value="all">全部</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">题型</label>
+                            <select id="manage-type" class="form-select">
+                                <option value="all">全部</option>
+                                <option value="英文阅读原文">阅读原文(父)</option>
+                                <option value="英文阅读理解子题">阅读子题</option>
+                                <option value="数学应用题干">应用题干(父)</option>
+                                <option value="数学应用题子题">应用题子题</option>
+                                <option value="选择题">选择题</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">关键词</label>
+                            <input type="text" id="manage-keyword" class="form-control" placeholder="输入题干关键词">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">&nbsp;</label>
+                            <button id="query-questions" class="btn btn-primary w-100">查询</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 移除批量导入按钮 -->
+            <div class="d-flex gap-2 mb-3">
+                <button id="add-question-btn" class="btn btn-success">
+                    <i class="fa fa-plus"></i> 添加题目
+                </button>
+                <button id="delete-question-btn" class="btn btn-danger">
+                    <i class="fa fa-trash"></i> 删除选中
+                </button>
+                <button id="reset-data-btn" class="btn btn-secondary">
+                    <i class="fa fa-refresh"></i> 重置数据
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="card-header">题目列表</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th width="5%"><input type="checkbox" id="check-all"></th>
+                                <th width="8%">ID</th>
+                                <th width="10%">科目</th>
+                                <th width="12%">题型</th>
+                                <th width="5%">关联ID</th>
+                                <th width="30%">内容</th>
+                                <th width="10%">答案</th>
+                                <th width="10%">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="question-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 添加题目弹窗 -->
+            <div class="modal fade" id="question-modal">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 id="modal-title">添加题目</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="question-form">
+                                <input type="hidden" id="edit-question-id">
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">科目 <span class="text-danger">*</span></label>
+                                        <select id="form-subject" class="form-select" required></select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">题型 <span class="text-danger">*</span></label>
+                                        <select id="form-type" class="form-select" required>
+                                            <option value="选择题">选择题</option>
+                                            <option value="英文阅读原文">英文阅读原文(父)</option>
+                                            <option value="英文阅读理解子题">英文阅读子题</option>
+                                            <option value="数学应用题干">数学应用题干(父)</option>
+                                            <option value="数学应用题子题">数学应用子题</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">难度</label>
+                                        <select id="form-difficulty" class="form-select">
+                                            <option value="简单">简单</option>
+                                            <option value="中等" selected>中等</option>
+                                            <option value="困难">困难</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- 父级关联选择 -->
+                                <div id="parent-select-group" class="mb-3 hidden">
+                                    <label class="form-label">关联父级ID <span class="text-danger">*</span></label>
+                                    <select id="form-parent-id" class="form-select">
+                                        <option value="0">请选择父级题目</option>
+                                    </select>
+                                    <div class="form-text text-muted">需先添加对应类型的父级题目（阅读原文/应用题干）</div>
+                                </div>
+
+                                <!-- 题目内容 -->
+                                <div class="mb-3">
+                                    <label id="content-label-text" class="form-label">题干/原文 <span class="text-danger">*</span></label>
+                                    <textarea id="form-content" rows="4" class="form-control" required placeholder="父级填完整原文/题干，子题填具体问题"></textarea>
+                                </div>
+
+                                <!-- 选项区域 -->
+                                <div id="form-options" class="mb-3">
+                                    <div class="mb-2">
+                                        <label class="form-label">选项A</label>
+                                        <input type="text" id="form-option-a" class="form-control" placeholder="如：10">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">选项B</label>
+                                        <input type="text" id="form-option-b" class="form-control" placeholder="如：12">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">选项C</label>
+                                        <input type="text" id="form-option-c" class="form-control" placeholder="如：14">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">选项D</label>
+                                        <input type="text" id="form-option-d" class="form-control" placeholder="如：16">
+                                    </div>
+                                </div>
+
+                                <!-- 答案区域 -->
+                                <div id="answer-group" class="mb-3">
+                                    <label class="form-label">正确答案 <span class="text-danger">*</span></label>
+                                    <input type="text" id="form-answer" class="form-control" required placeholder="选择题填A/B/C/D，计算题填数字">
+                                </div>
+
+                                <!-- 解析区域 -->
+                                <div class="mb-3">
+                                    <label class="form-label">解析</label>
+                                    <textarea id="form-analysis" rows="2" class="form-control" placeholder="填写题目解析（可选）"></textarea>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" id="save-question-btn" class="btn btn-success">保存题目</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计分析 -->
+        <div class="tab-pane fade" id="stats-panel">
+            <div class="card mb-4">
+                <div class="card-header bg-danger text-white">错题统计</div>
+                <div class="card-body" id="stats-wrong">
+                    <p class="text-muted text-center">暂无错题数据</p>
+                </div>
+            </div>
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">用时统计</div>
+                <div class="card-body" id="stats-time">
+                    <p class="text-muted text-center">暂无用时数据</p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header bg-success text-white">刷题记录（含用时）</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th width="20%">时间</th>
+                                <th width="10%">科目</th>
+                                <th width="10%">题型</th>
+                                <th width="8%">总题数</th>
+                                <th width="8%">正确数</th>
+                                <th width="8%">正确率</th>
+                                <th width="10%">总用时</th>
+                                <th width="10%">平均用时</th>
+                            </tr>
+                        </thead>
+                        <tbody id="practice-records">
+                            <tr><td colspan="8" class="text-center text-muted py-3">暂无刷题记录</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// 常量定义
+const AppConstants = {
+    PARENT_TYPES: ['英文阅读原文','数学应用题干'],
+    CHILD_TYPES: ['英文阅读理解子题','数学应用题子题'],
+    NORMAL_TYPES: ['选择题'],
+    WRONG_CORRECT_TIMES: 5,
+    STORAGE_KEYS: {
+        QUESTIONS: 'qb_questions',
+        WRONG_QUESTIONS: 'qb_wrong',
+        PRACTICE_RECORDS: 'qb_records'
+    }
+};
+
+// 本地存储工具（增强容错）
+const StorageUtil = {
+    get(key) {
+        try {
+            const data = localStorage.getItem(key);
+            const parsedData = data ? JSON.parse(data) : [];
+            return Array.isArray(parsedData) ? parsedData : [];
+        } catch (e) {
+            console.error('读取localStorage失败:', e);
+            return [];
+        }
+    },
+    set(key, data) {
+        try {
+            const saveData = Array.isArray(data) ? data : [];
+            localStorage.setItem(key, JSON.stringify(saveData));
+        } catch (e) {
+            console.error('写入localStorage失败:', e);
+            alert('数据存储失败，请检查浏览器存储权限！');
+        }
+    },
+    clear(key) {
+        try {
+            localStorage.removeItem(key);
+        } catch (e) {
+            console.error('清空localStorage失败:', e);
+        }
+    },
+    resetAll() {
+        if (confirm('确定要重置所有数据吗？这将清空题库、错题和刷题记录！')) {
+            this.clear(AppConstants.STORAGE_KEYS.QUESTIONS);
+            this.clear(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS);
+            this.clear(AppConstants.STORAGE_KEYS.PRACTICE_RECORDS);
+            qm.initSampleData();
+            location.reload();
+        }
+    }
+};
+
+// 题库管理核心类
+class QuestionManager {
+    constructor() {
+        this.initSampleData();
+        this.practiceState = {
+            currentSetIndex: 0,
+            sets: [],
+            userAnswers: {},
+            mode: 'normal',
+            startTime: 0,
+            questionTimes: {}
+        };
+    }
+
+    initSampleData() {
+        const questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        if (questions.length > 0) return;
+
+        const sampleQuestions = [
+            {
+                id: 1,
+                subject: '英语',
+                type: '英文阅读原文',
+                content: 'Hello, my name is Tom. I am 12 years old. I live in Beijing. I like playing football.',
+                difficulty: '中等',
+                parentId: 0,
+                createTime: new Date().toLocaleString(),
+                optionA: '',
+                optionB: '',
+                optionC: '',
+                optionD: '',
+                correctAnswer: '',
+                analysis: ''
+            },
+            {
+                id: 2,
+                subject: '英语',
+                type: '英文阅读理解子题',
+                content: 'How old is Tom?',
+                correctAnswer: 'B',
+                analysis: '原文中提到 "I am 12 years old"',
+                optionA: '10',
+                optionB: '12',
+                optionC: '14',
+                optionD: '16',
+                difficulty: '中等',
+                parentId: 1,
+                createTime: new Date().toLocaleString()
+            },
+            {
+                id: 3,
+                subject: '数学',
+                type: '数学应用题干',
+                content: '苹果每斤5元，香蕉每斤3元。小明买了4斤苹果和2斤香蕉，一共需要多少钱？',
+                difficulty: '中等',
+                parentId: 0,
+                createTime: new Date().toLocaleString(),
+                optionA: '',
+                optionB: '',
+                optionC: '',
+                optionD: '',
+                correctAnswer: '',
+                analysis: ''
+            },
+            {
+                id: 4,
+                subject: '数学',
+                type: '数学应用题子题',
+                content: '小明买苹果花了多少钱？',
+                correctAnswer: 'B',
+                analysis: '5元/斤 × 4斤 = 20元',
+                optionA: '15',
+                optionB: '20',
+                optionC: '25',
+                optionD: '30',
+                difficulty: '中等',
+                parentId: 3,
+                createTime: new Date().toLocaleString()
+            },
+            {
+                id: 5,
+                subject: '语文',
+                type: '选择题',
+                content: '以下哪个是中国的首都？',
+                correctAnswer: 'C',
+                analysis: '北京是中华人民共和国的首都',
+                optionA: '上海',
+                optionB: '广州',
+                optionC: '北京',
+                optionD: '深圳',
+                difficulty: '简单',
+                parentId: 0,
+                createTime: new Date().toLocaleString()
+            }
+        ];
+
+        StorageUtil.set(AppConstants.STORAGE_KEYS.QUESTIONS, sampleQuestions);
+    }
+
+    getSubjects() {
+        const questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        const subjects = [...new Set(questions.map(q => q.subject || '未知科目'))];
+        return subjects.sort();
+    }
+
+    getParentQuestions(typeFilter = '') {
+        let parents = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS)
+            .filter(q => AppConstants.PARENT_TYPES.includes(q.type || ''));
+        
+        if (typeFilter) {
+            parents = parents.filter(q => q.type === typeFilter);
+        }
+        return parents;
+    }
+
+    getPracticeSets({ subject = 'all', type = 'all', limit = 1, isWrong = false } = {}) {
+        let allQuestions = [];
+        
+        if (isWrong) {
+            const wrongIds = StorageUtil.get(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS).map(w => w.id || 0);
+            allQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS)
+                .filter(q => wrongIds.includes(q.id) && !AppConstants.PARENT_TYPES.includes(q.type || ''));
+        } else {
+            allQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        }
+
+        if (subject !== 'all') {
+            allQuestions = allQuestions.filter(q => q.subject === subject);
+        }
+
+        const sets = [];
+
+        if (!isWrong && ['英文阅读原文', '数学应用题干', 'all'].includes(type)) {
+            let parentFilter = type === 'all' ? AppConstants.PARENT_TYPES : [type];
+            let parents = allQuestions.filter(q => parentFilter.includes(q.type || ''));
+            
+            parents = parents.sort(() => Math.random() - 0.5);
+            parents = parents.slice(0, limit);
+
+            parents.forEach(parent => {
+                const children = allQuestions
+                    .filter(q => q.parentId === parent.id)
+                    .sort(() => Math.random() - 0.5);
+                
+                if (children.length > 0) {
+                    sets.push({
+                        parent: parent,
+                        children: children
+                    });
+                }
+            });
+        }
+
+        let targetQuestions = allQuestions.filter(q => 
+            !AppConstants.PARENT_TYPES.includes(q.type || '')
+        );
+        
+        if (type !== 'all' && !isWrong) {
+            if (type === '选择题') {
+                targetQuestions = targetQuestions.filter(q => q.type === '选择题');
+            } else if (type === '英文阅读原文') {
+                targetQuestions = targetQuestions.filter(q => q.type === '英文阅读理解子题');
+            } else if (type === '数学应用题干') {
+                targetQuestions = targetQuestions.filter(q => q.type === '数学应用题子题');
+            }
+        }
+
+        targetQuestions = targetQuestions.sort(() => Math.random() - 0.5);
+        targetQuestions = targetQuestions.slice(0, limit);
+
+        targetQuestions.forEach(q => {
+            let parent = null;
+            if (q && q.parentId > 0) {
+                parent = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS).find(p => p.id === q.parentId);
+            }
+            sets.push({
+                parent: parent,
+                children: [q]
+            });
+        });
+
+        return sets.sort(() => Math.random() - 0.5);
+    }
+
+    addQuestion(question) {
+        const questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        const maxId = questions.length > 0 ? Math.max(...questions.map(q => q.id || 0)) : 0;
+        question.id = maxId + 1;
+        question.createTime = new Date().toLocaleString();
+        question.parentId = question.parentId || 0;
+
+        if (AppConstants.PARENT_TYPES.includes(question.type)) {
+            question.correctAnswer = '';
+            question.analysis = '';
+            question.optionA = '';
+            question.optionB = '';
+            question.optionC = '';
+            question.optionD = '';
+        }
+
+        questions.push(question);
+        StorageUtil.set(AppConstants.STORAGE_KEYS.QUESTIONS, questions);
+        return question.id;
+    }
+
+    editQuestion(updatedQ) {
+        let questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        const index = questions.findIndex(q => q.id === updatedQ.id);
+        if (index === -1) return false;
+
+        if (AppConstants.PARENT_TYPES.includes(updatedQ.type)) {
+            updatedQ.correctAnswer = '';
+            updatedQ.analysis = '';
+            updatedQ.optionA = '';
+            updatedQ.optionB = '';
+            updatedQ.optionC = '';
+            updatedQ.optionD = '';
+        }
+
+        questions[index] = { ...questions[index], ...updatedQ };
+        StorageUtil.set(AppConstants.STORAGE_KEYS.QUESTIONS, questions);
+        return true;
+    }
+
+    deleteQuestion(ids) {
+        let questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        const deleteIds = [...ids];
+        
+        ids.forEach(id => {
+            const children = questions.filter(q => q.parentId === id).map(q => q.id);
+            deleteIds.push(...children);
+        });
+
+        let wrongQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS);
+        wrongQuestions = wrongQuestions.filter(w => !deleteIds.includes(w.id));
+        StorageUtil.set(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS, wrongQuestions);
+
+        questions = questions.filter(q => !deleteIds.includes(q.id));
+        StorageUtil.set(AppConstants.STORAGE_KEYS.QUESTIONS, questions);
+        return deleteIds.length;
+    }
+
+    startPractice(options) {
+        const sets = this.getPracticeSets(options);
+        if (sets.length === 0) {
+            alert(options.isWrong ? '暂无错题数据！' : '暂无符合条件的题目！');
+            return false;
+        }
+
+        this.practiceState = {
+            currentSetIndex: 0,
+            sets: sets,
+            userAnswers: {},
+            mode: options.isWrong ? 'wrong' : 'normal',
+            startTime: Date.now(), 
+            questionTimes: {} 
+        };
+        return true;
+    }
+
+    getCurrentSet() {
+        return this.practiceState.sets[this.practiceState.currentSetIndex];
+    }
+
+    saveSubAnswer(subId, answer) {
+        const key = `${this.practiceState.currentSetIndex}_${subId}`;
+        this.practiceState.userAnswers[key] = answer.trim();
+        
+        if (!this.practiceState.questionTimes[subId]) {
+            this.practiceState.questionTimes[subId] = Math.floor((Date.now() - this.practiceState.startTime) / 1000);
+        }
+    }
+
+    changeSet(offset) {
+        const newIndex = this.practiceState.currentSetIndex + offset;
+        if (newIndex >= 0 && newIndex < this.practiceState.sets.length) {
+            this.practiceState.currentSetIndex = newIndex;
+            return true;
+        }
+        return false;
+    }
+
+    submitAll() {
+        const { sets, userAnswers, mode, startTime, questionTimes } = this.practiceState;
+        let total = 0;
+        let correct = 0;
+        const wrongQuestionIds = [];
+
+        const totalTime = Math.floor((Date.now() - startTime) / 1000);
+
+        sets.forEach((set, setIndex) => {
+            set.children.forEach(child => {
+                total++;
+                const key = `${setIndex}_${child.id}`;
+                const userAns = userAnswers[key] || '';
+                const correctAns = child.correctAnswer || '';
+                
+                if (userAns.toLowerCase() === correctAns.toLowerCase()) {
+                    correct++;
+                    if (mode === 'wrong') {
+                        this.removeFromWrong(child.id);
+                    }
+                } else {
+                    if (mode === 'normal') {
+                        wrongQuestionIds.push(child.id);
+                    }
+                }
+            });
+        });
+
+        this.addToWrong(wrongQuestionIds);
+
+        const wrong = total - correct;
+        const accuracy = total > 0 ? ((correct / total) * 100).toFixed(2) : '0.00';
+        const avgTime = total > 0 ? (totalTime / total).toFixed(1) : '0.0';
+
+        this.addPracticeRecord(total, correct, accuracy, totalTime, avgTime, questionTimes);
+
+        return { 
+            total, correct, wrong, accuracy, 
+            totalTime, avgTime, questionTimes 
+        };
+    }
+
+    addToWrong(questionIds) {
+        if (questionIds.length === 0) return;
+        
+        let wrongQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS);
+        const allQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+
+        questionIds.forEach(id => {
+            if (!wrongQuestions.some(w => w.id === id)) {
+                const question = allQuestions.find(q => q.id === id);
+                if (question) {
+                    wrongQuestions.push({
+                        id: question.id,
+                        subject: question.subject,
+                        type: question.type,
+                        content: question.content,
+                        wrongCount: 1, 
+                        firstWrongTime: new Date().toLocaleString()
+                    });
+                }
+            } else {
+                const index = wrongQuestions.findIndex(w => w.id === id);
+                if (index > -1) {
+                    wrongQuestions[index].wrongCount = (wrongQuestions[index].wrongCount || 1) + 1;
+                }
+            }
+        });
+
+        StorageUtil.set(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS, wrongQuestions);
+    }
+
+    removeFromWrong(questionId) {
+        let wrongQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS);
+        wrongQuestions = wrongQuestions.filter(w => w.id !== questionId);
+        StorageUtil.set(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS, wrongQuestions);
+    }
+
+    addPracticeRecord(total, correct, accuracy, totalTime, avgTime, questionTimes) {
+        const records = StorageUtil.get(AppConstants.STORAGE_KEYS.PRACTICE_RECORDS);
+        let subject = '混合科目';
+        let type = '混合题型';
+        const { sets } = this.practiceState;
+        
+        if (sets.length > 0 && sets[0].children.length > 0) {
+            const firstQ = sets[0].children[0];
+            subject = firstQ.subject;
+            type = firstQ.type;
+        }
+
+        records.push({
+            time: new Date().toLocaleString(),
+            subject: subject,
+            type: type,
+            total,
+            correct,
+            accuracy,
+            totalTime, 
+            avgTime,   
+            questionTimes 
+        });
+        if (records.length > 100) records.shift();
+        StorageUtil.set(AppConstants.STORAGE_KEYS.PRACTICE_RECORDS, records);
+    }
+
+    getPracticeRecords() {
+        return StorageUtil.get(AppConstants.STORAGE_KEYS.PRACTICE_RECORDS).reverse();
+    }
+
+    getWrongStats() {
+        const wrongQuestions = StorageUtil.get(AppConstants.STORAGE_KEYS.WRONG_QUESTIONS);
+        const stats = {};
+        wrongQuestions.forEach(w => {
+            const subj = w.subject || '未知科目';
+            if (!stats[subj]) {
+                stats[subj] = { count: 0, types: {} };
+            }
+            stats[subj].count++;
+            const tp = w.type || '未知题型';
+            if (!stats[subj].types[tp]) {
+                stats[subj].types[tp] = 0;
+            }
+            stats[subj].types[tp]++;
+        });
+        return stats;
+    }
+
+    getTimeStats() {
+        const records = StorageUtil.get(AppConstants.STORAGE_KEYS.PRACTICE_RECORDS);
+        if (records.length === 0) return null;
+
+        let totalPracticeTime = 0;
+        let totalQuestions = 0;
+        const subjectStats = {};
+
+        records.forEach(record => {
+            totalPracticeTime += parseInt(record.totalTime) || 0;
+            totalQuestions += parseInt(record.total) || 0;
+
+            const subj = record.subject || '未知科目';
+            if (!subjectStats[subj]) {
+                subjectStats[subj] = {
+                    totalTime: 0,
+                    totalQuestions: 0,
+                    avgTime: 0
+                };
+            }
+
+            subjectStats[subj].totalTime += parseInt(record.totalTime) || 0;
+            subjectStats[subj].totalQuestions += parseInt(record.total) || 0;
+        });
+
+        for (const subject in subjectStats) {
+            if (subjectStats[subject].totalQuestions > 0) {
+                subjectStats[subject].avgTime = (
+                    subjectStats[subject].totalTime / subjectStats[subject].totalQuestions
+                ).toFixed(1);
+            } else {
+                subjectStats[subject].avgTime = '0.0';
+            }
+        }
+
+        return {
+            totalPracticeTime,
+            totalQuestions,
+            overallAvgTime: totalQuestions > 0 ? (totalPracticeTime / totalQuestions).toFixed(1) : '0.0',
+            subjectStats
+        };
+    }
+
+    queryQuestions({ subject = 'all', type = 'all', keyword = '' } = {}) {
+        let questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        
+        if (subject !== 'all') {
+            questions = questions.filter(q => q.subject === subject);
+        }
+        
+        if (type !== 'all') {
+            questions = questions.filter(q => q.type === type);
+        }
+        
+        if (keyword.trim()) {
+            const kw = keyword.toLowerCase().trim();
+            questions = questions.filter(q => q.content.toLowerCase().includes(kw));
+        }
+        
+        return questions;
+    }
+
+    getQuestionById(id) {
+        const questions = StorageUtil.get(AppConstants.STORAGE_KEYS.QUESTIONS);
+        return questions.find(q => q.id === parseInt(id)) || null;
+    }
+}
+
+// 页面渲染类（移除批量导入相关逻辑）
+class PageRenderer {
+    constructor(qm) {
+        this.qm = qm;
+        this.initElements();
+        this.initEvents();
+        this.renderAll();
+    }
+
+    initElements() {
+        // 刷题相关
+        this.practiceSubject = document.getElementById('practice-subject');
+        this.practiceType = document.getElementById('practice-type');
+        this.practiceNum = document.getElementById('practice-num');
+        this.startPracticeBtn = document.getElementById('start-practice');
+        this.questionArea = document.getElementById('question-area');
+        this.parentContentArea = document.getElementById('parent-content-area');
+        this.parentTypeText = document.getElementById('parent-type-text');
+        this.parentContent = document.getElementById('parent-content');
+        this.subQuestionsArea = document.getElementById('sub-questions-area');
+        this.showAllAnalysisBtn = document.getElementById('show-all-analysis');
+        this.allAnalysisArea = document.getElementById('all-analysis-area');
+        this.allAnalysisContent = document.getElementById('all-analysis-content');
+        this.submitAllBtn = document.getElementById('submit-all');
+        this.nextSetBtn = document.getElementById('next-set');
+        this.resultArea = document.getElementById('result-area');
+        this.resultTotal = document.getElementById('result-total');
+        this.resultCorrect = document.getElementById('result-correct');
+        this.resultWrong = document.getElementById('result-wrong');
+        this.resultAccuracy = document.getElementById('result-accuracy');
+        this.resultTotalTime = document.getElementById('result-total-time');
+        this.resultAvgTime = document.getElementById('result-avg-time');
+        this.backPracticeBtn = document.getElementById('back-practice');
+
+        // 错题训练相关
+        this.wrongSubject = document.getElementById('wrong-subject');
+        this.wrongNum = document.getElementById('wrong-num');
+        this.startWrongPracticeBtn = document.getElementById('start-wrong-practice');
+        this.wrongStats = document.getElementById('wrong-stats');
+        this.statsWrong = document.getElementById('stats-wrong');
+
+        // 题库管理相关（移除批量导入）
+        this.manageSubject = document.getElementById('manage-subject');
+        this.manageType = document.getElementById('manage-type');
+        this.manageKeyword = document.getElementById('manage-keyword');
+        this.queryQuestionsBtn = document.getElementById('query-questions');
+        this.addQuestionBtn = document.getElementById('add-question-btn');
+        this.deleteQuestionBtn = document.getElementById('delete-question-btn');
+        this.checkAll = document.getElementById('check-all');
+        this.questionTableBody = document.getElementById('question-table-body');
+        this.resetDataBtn = document.getElementById('reset-data-btn');
+        
+        // 统计分析相关
+        this.practiceRecords = document.getElementById('practice-records');
+        this.statsTime = document.getElementById('stats-time');
+
+        // 弹窗相关（仅保留添加题目弹窗）
+        this.questionModal = new bootstrap.Modal(document.getElementById('question-modal'));
+        this.modalTitle = document.getElementById('modal-title');
+        this.editQuestionId = document.getElementById('edit-question-id');
+        this.formSubject = document.getElementById('form-subject');
+        this.formType = document.getElementById('form-type');
+        this.formDifficulty = document.getElementById('form-difficulty');
+        this.parentSelectGroup = document.getElementById('parent-select-group');
+        this.formParentId = document.getElementById('form-parent-id');
+        this.contentLabelText = document.getElementById('content-label-text');
+        this.formContent = document.getElementById('form-content');
+        this.formOptions = document.getElementById('form-options');
+        this.formOptionA = document.getElementById('form-option-a');
+        this.formOptionB = document.getElementById('form-option-b');
+        this.formOptionC = document.getElementById('form-option-c');
+        this.formOptionD = document.getElementById('form-option-d');
+        this.answerGroup = document.getElementById('answer-group');
+        this.formAnswer = document.getElementById('form-answer');
+        this.formAnalysis = document.getElementById('form-analysis');
+        this.saveQuestionBtn = document.getElementById('save-question-btn');
+    }
+
+    initEvents() {
+        // 刷题事件
+        if (this.startPracticeBtn) {
+            this.startPracticeBtn.addEventListener('click', () => this.onStartPractice());
+        }
+        if (this.showAllAnalysisBtn) {
+            this.showAllAnalysisBtn.addEventListener('click', () => this.onShowAllAnalysis());
+        }
+        if (this.submitAllBtn) {
+            this.submitAllBtn.addEventListener('click', () => this.onSubmitAll());
+        }
+        if (this.nextSetBtn) {
+            this.nextSetBtn.addEventListener('click', () => this.onNextSet());
+        }
+        if (this.backPracticeBtn) {
+            this.backPracticeBtn.addEventListener('click', () => this.onBackPractice());
+        }
+
+        // 错题训练事件
+        if (this.startWrongPracticeBtn) {
+            this.startWrongPracticeBtn.addEventListener('click', () => this.onStartWrongPractice());
+        }
+
+        // 题库管理事件（移除批量导入）
+        if (this.queryQuestionsBtn) {
+            this.queryQuestionsBtn.addEventListener('click', () => this.renderQuestionList());
+        }
+        if (this.addQuestionBtn) {
+            this.addQuestionBtn.addEventListener('click', () => this.onAddQuestion());
+        }
+        if (this.saveQuestionBtn) {
+            this.saveQuestionBtn.addEventListener('click', () => this.onSaveQuestion());
+        }
+        if (this.formType) {
+            this.formType.addEventListener('change', () => this.onTypeChange());
+        }
+        if (this.checkAll) {
+            this.checkAll.addEventListener('change', () => this.onCheckAll());
+        }
+        if (this.deleteQuestionBtn) {
+            this.deleteQuestionBtn.addEventListener('click', () => this.onDeleteQuestion());
+        }
+        if (this.resetDataBtn) {
+            this.resetDataBtn.addEventListener('click', () => StorageUtil.resetAll());
+        }
+
+        // 模态框关闭重置
+        const modalCloseBtns = document.querySelectorAll('.btn-close[data-bs-dismiss="modal"]');
+        modalCloseBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (this.editQuestionId) this.editQuestionId.value = '';
+                const form = document.getElementById('question-form');
+                if (form) form.reset();
+            });
+        });
+
+        // 切换标签时刷新统计
+        document.querySelectorAll('#mainTab .nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                const target = e.target.getAttribute('data-bs-target');
+                if (target === '#wrong-panel') {
+                    this.renderWrongStats(); 
+                } else if (target === '#stats-panel') {
+                    this.renderWrongStats(true); 
+                    this.renderTimeStats();      
+                    this.renderPracticeRecords(); 
+                }
+            });
+        });
+    }
+
+    renderAll() {
+        // 填充科目下拉框
+        const subjects = this.qm.getSubjects();
+        [this.practiceSubject, this.manageSubject, this.formSubject, this.wrongSubject].forEach(select => {
+            if (!select) return;
+            select.innerHTML = '';
+            if (select.id !== 'form-subject') {
+                select.innerHTML += '<option value="all">全部</option>';
+            }
+            subjects.forEach(subject => {
+                select.innerHTML += `<option value="${subject}">${subject}</option>`;
+            });
+        });
+
+        this.renderQuestionList();
+        this.renderWrongStats();
+        this.renderTimeStats();
+        this.renderPracticeRecords();
+    }
+
+    // ========== 刷题练习 ==========
+    onStartPractice() {
+        const subject = this.practiceSubject?.value || 'all';
+        const type = this.practiceType?.value || 'all';
+        const limit = parseInt(this.practiceNum?.value) || 1;
+
+        const success = this.qm.startPractice({ subject, type, limit });
+        if (success) {
+            if (this.questionArea) this.questionArea.classList.remove('hidden');
+            if (this.resultArea) this.resultArea.classList.add('hidden');
+            if (this.allAnalysisArea) this.allAnalysisArea.classList.add('hidden');
+            
+            this.renderCurrentSet();
+            
+            if (this.nextSetBtn) {
+                this.nextSetBtn.classList.toggle('hidden', this.qm.practiceState.sets.length <= 1);
+            }
+        }
+    }
+
+    onStartWrongPractice() {
+        const subject = this.wrongSubject?.value || 'all';
+        const limit = parseInt(this.wrongNum?.value) || 1;
+
+        const success = this.qm.startPractice({ subject, type: 'all', limit, isWrong: true });
+        if (success) {
+            const practiceTab = document.querySelector('#mainTab .nav-link[data-bs-target="#practice-panel"]');
+            if (practiceTab) practiceTab.click();
+            
+            if (this.questionArea) this.questionArea.classList.remove('hidden');
+            if (this.resultArea) this.resultArea.classList.add('hidden');
+            if (this.allAnalysisArea) this.allAnalysisArea.classList.add('hidden');
+            
+            this.renderCurrentSet();
+            
+            if (this.nextSetBtn) {
+                this.nextSetBtn.classList.toggle('hidden', this.qm.practiceState.sets.length <= 1);
+            }
+        }
+    }
+
+    renderCurrentSet() {
+        const set = this.qm.getCurrentSet();
+        if (!set) return;
+
+        // 渲染父级原文/题干
+        if (set.parent && this.parentContentArea) {
+            this.parentContentArea.classList.remove('hidden');
+            if (this.parentTypeText) {
+                this.parentTypeText.textContent = set.parent.type === '英文阅读原文' ? '阅读原文' : '应用题干';
+            }
+            if (this.parentContent) {
+                this.parentContent.textContent = set.parent.content || '';
+            }
+        } else if (this.parentContentArea) {
+            this.parentContentArea.classList.add('hidden');
+        }
+
+        // 渲染子题/普通题
+        if (this.subQuestionsArea) {
+            this.subQuestionsArea.innerHTML = '';
+            set.children.forEach((question, index) => {
+                if (!question) return;
+                
+                const card = document.createElement('div');
+                card.className = 'sub-question-card fade-in';
+                
+                const titleDiv = document.createElement('div');
+                titleDiv.className = 'd-flex justify-content-between align-items-center';
+                
+                const title = document.createElement('div');
+                if (this.qm.practiceState.mode === 'wrong') {
+                    title.innerHTML = `${index + 1}. <span class="text-danger">[错题]</span> ${question.content || ''}`;
+                } else {
+                    title.textContent = `${index + 1}. ${question.content || ''}`;
+                }
+                
+                const timeCounter = document.createElement('div');
+                timeCounter.className = 'time-counter';
+                timeCounter.innerHTML = `<i class="fa fa-clock-o"></i> 答题用时：<span id="time_${question.id}">0</span>秒`;
+                
+                titleDiv.appendChild(title);
+                titleDiv.appendChild(timeCounter);
+                card.appendChild(titleDiv);
+
+                this.startQuestionTimer(question.id);
+
+                const answerArea = document.createElement('div');
+                answerArea.className = 'mt-3';
+
+                const key = `${this.qm.practiceState.currentSetIndex}_${question.id}`;
+                const userAnswer = this.qm.practiceState.userAnswers[key] || '';
+
+                if (['选择题', '英文阅读理解子题', '数学应用题子题'].includes(question.type || '')) {
+                    const options = [
+                        { key: 'optionA', label: 'A' },
+                        { key: 'optionB', label: 'B' },
+                        { key: 'optionC', label: 'C' },
+                        { key: 'optionD', label: 'D' }
+                    ];
+
+                    options.forEach(opt => {
+                        if (question[opt.key]) {
+                            const optDiv = document.createElement('div');
+                            optDiv.className = 'form-check mb-2';
+
+                            const radio = document.createElement('input');
+                            radio.type = 'radio';
+                            radio.className = 'form-check-input';
+                            radio.name = `question_${question.id}`;
+                            radio.value = opt.label;
+                            radio.checked = userAnswer === opt.label;
+
+                            radio.addEventListener('change', (e) => {
+                                this.qm.saveSubAnswer(question.id, e.target.value);
+                            });
+
+                            const label = document.createElement('label');
+                            label.className = 'form-check-label';
+                            label.textContent = `${opt.label}：${question[opt.key]}`;
+
+                            optDiv.appendChild(radio);
+                            optDiv.appendChild(label);
+                            answerArea.appendChild(optDiv);
+                        }
+                    });
+                }
+
+                const analysisDiv = document.createElement('div');
+                analysisDiv.className = 'mt-3 hidden';
+                analysisDiv.innerHTML = `
+                    <div class="alert alert-info py-2">
+                        <small><i class="fa fa-lightbulb-o"></i> 解析：${question.analysis || '暂无解析'}</small>
+                    </div>
+                `;
+                analysisDiv.id = `analysis_${question.id}`;
+                answerArea.appendChild(analysisDiv);
+
+                card.appendChild(answerArea);
+                this.subQuestionsArea.appendChild(card);
+            });
+        }
+    }
+
+    startQuestionTimer(questionId) {
+        const timerElement = document.getElementById(`time_${questionId}`);
+        if (!timerElement || !this.questionArea) return;
+
+        const startTime = Date.now();
+        const timer = setInterval(() => {
+            if (this.questionArea.classList.contains('hidden')) {
+                clearInterval(timer);
+                return;
+            }
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            timerElement.textContent = elapsed;
+        }, 1000);
+    }
+
+    onShowAllAnalysis() {
+        const set = this.qm.getCurrentSet();
+        if (this.allAnalysisContent) this.allAnalysisContent.innerHTML = '';
+
+        if (!set || !set.children || !this.allAnalysisArea) return;
+
+        set.children.forEach((question, index) => {
+            if (!question) return;
+            
+            const item = document.createElement('div');
+            item.className = 'mb-4 pb-3 border-bottom';
+            
+            const qTime = this.qm.practiceState.questionTimes[question.id] || 0;
+            
+            item.innerHTML = `
+                <h6 class="text-primary">${index + 1}. ${question.content || ''} <small class="text-muted">（用时：${qTime}秒）</small></h6>
+                <p class="mb-1"><strong>正确答案：</strong>${question.correctAnswer || '无'}</p>
+                <p class="text-muted"><strong>解析：</strong>${question.analysis || '暂无解析'}</p>
+            `;
+            this.allAnalysisContent.appendChild(item);
+        });
+
+        this.allAnalysisArea.classList.remove('hidden');
+    }
+
+    onSubmitAll() {
+        const result = this.qm.submitAll();
+        
+        if (this.resultTotal) this.resultTotal.textContent = result.total;
+        if (this.resultCorrect) this.resultCorrect.textContent = result.correct;
+        if (this.resultWrong) this.resultWrong.textContent = result.wrong;
+        if (this.resultAccuracy) this.resultAccuracy.textContent = `${result.accuracy}%`;
+        if (this.resultTotalTime) this.resultTotalTime.textContent = `${result.totalTime}秒`;
+        if (this.resultAvgTime) this.resultAvgTime.textContent = `${result.avgTime}秒`;
+
+        this.renderWrongStats();
+        this.renderTimeStats();
+        this.renderPracticeRecords();
+
+        if (this.questionArea) this.questionArea.classList.add('hidden');
+        if (this.resultArea) this.resultArea.classList.remove('hidden');
+    }
+
+    onNextSet() {
+        if (this.qm.changeSet(1)) {
+            if (this.allAnalysisArea) this.allAnalysisArea.classList.add('hidden');
+            this.renderCurrentSet();
+            
+            if (this.nextSetBtn && this.qm.practiceState.currentSetIndex === this.qm.practiceState.sets.length - 1) {
+                this.nextSetBtn.classList.add('hidden');
+            }
+        }
+    }
+
+    onBackPractice() {
+        if (this.resultArea) this.resultArea.classList.add('hidden');
+        if (this.questionArea) this.questionArea.classList.add('hidden');
+    }
+
+    // ========== 题库管理核心方法 ==========
+    onAddQuestion() {
+        if (this.editQuestionId) this.editQuestionId.value = '';
+        if (this.modalTitle) this.modalTitle.textContent = '添加题目';
+        const form = document.getElementById('question-form');
+        if (form) form.reset();
+        
+        this.loadParentOptions();
+        this.onTypeChange();
+        this.questionModal.show();
+    }
+
+    onEditQuestion(id) {
+        const question = this.qm.getQuestionById(id);
+        if (!question) return;
+        
+        if (this.editQuestionId) this.editQuestionId.value = question.id;
+        if (this.modalTitle) this.modalTitle.textContent = '编辑题目';
+        
+        if (this.formSubject) this.formSubject.value = question.subject || '';
+        if (this.formType) this.formType.value = question.type || '';
+        if (this.formDifficulty) this.formDifficulty.value = question.difficulty || '中等';
+        if (this.formParentId) this.formParentId.value = question.parentId || 0;
+        if (this.formContent) this.formContent.value = question.content || '';
+        
+        if (this.formOptionA) this.formOptionA.value = question.optionA || '';
+        if (this.formOptionB) this.formOptionB.value = question.optionB || '';
+        if (this.formOptionC) this.formOptionC.value = question.optionC || '';
+        if (this.formOptionD) this.formOptionD.value = question.optionD || '';
+        
+        if (this.formAnswer) this.formAnswer.value = question.correctAnswer || '';
+        if (this.formAnalysis) this.formAnalysis.value = question.analysis || '';
+        
+        this.loadParentOptions();
+        this.onTypeChange();
+        this.questionModal.show();
+    }
+
+    onTypeChange() {
+        const type = this.formType?.value || '';
+        
+        if (AppConstants.PARENT_TYPES.includes(type)) {
+            if (this.formOptions) this.formOptions.classList.add('hidden');
+            if (this.answerGroup) this.answerGroup.classList.add('hidden');
+            if (this.parentSelectGroup) this.parentSelectGroup.classList.add('hidden');
+            if (this.contentLabelText) this.contentLabelText.textContent = '原文/题干内容 *';
+        } else if (AppConstants.CHILD_TYPES.includes(type)) {
+            if (this.formOptions) this.formOptions.classList.remove('hidden');
+            if (this.answerGroup) this.answerGroup.classList.remove('hidden');
+            if (this.parentSelectGroup) this.parentSelectGroup.classList.remove('hidden');
+            if (this.contentLabelText) this.contentLabelText.textContent = '问题内容 *';
+            
+            let parentType = '';
+            if (type === '英文阅读理解子题') parentType = '英文阅读原文';
+            if (type === '数学应用题子题') parentType = '数学应用题干';
+            this.loadParentOptions(parentType);
+        } else {
+            if (this.formOptions) this.formOptions.classList.remove('hidden');
+            if (this.answerGroup) this.answerGroup.classList.remove('hidden');
+            if (this.parentSelectGroup) this.parentSelectGroup.classList.add('hidden');
+            if (this.contentLabelText) this.contentLabelText.textContent = '题干内容 *';
+        }
+    }
+
+    // 完整实现父级选项加载
+    loadParentOptions(typeFilter = '') {
+        if (!this.formParentId) return;
+        
+        this.formParentId.innerHTML = '<option value="0">请选择父级题目</option>';
+        const parents = this.qm.getParentQuestions(typeFilter);
+        
+        if (parents.length === 0) {
+            this.formParentId.innerHTML += '<option value="0" disabled>暂无可用父级题目</option>';
+            return;
+        }
+        
+        parents.forEach(parent => {
+            this.formParentId.innerHTML += `
+                <option value="${parent.id}">ID:${parent.id} - ${parent.content.substring(0, 30)}${parent.content.length > 30 ? '...' : ''}</option>
+            `;
+        });
+    }
+
+    onSaveQuestion() {
+        const id = this.editQuestionId?.value;
+        const subject = this.formSubject?.value;
+        const type = this.formType?.value;
+        const difficulty = this.formDifficulty?.value;
+        const parentId = parseInt(this.formParentId?.value || 0);
+        const content = this.formContent?.value.trim();
+        const optionA = this.formOptionA?.value.trim();
+        const optionB = this.formOptionB?.value.trim();
+        const optionC = this.formOptionC?.value.trim();
+        const optionD = this.formOptionD?.value.trim();
+        const correctAnswer = this.formAnswer?.value.trim();
+        const analysis = this.formAnalysis?.value.trim();
+
+        if (!subject || !type || !content) {
+            alert('科目、题型、内容为必填项！');
+            return;
+        }
+
+        if (AppConstants.CHILD_TYPES.includes(type) && parentId === 0) {
+            alert('子题必须选择关联的父级题目！');
+            return;
+        }
+
+        if (!AppConstants.PARENT_TYPES.includes(type) && !correctAnswer) {
+            alert('非父级题目必须填写正确答案！');
+            return;
+        }
+
+        const question = {
+            subject,
+            type,
+            difficulty,
+            parentId,
+            content,
+            optionA,
+            optionB,
+            optionC,
+            optionD,
+            correctAnswer,
+            analysis
+        };
+
+        if (id) {
+            question.id = parseInt(id);
+            this.qm.editQuestion(question);
+        } else {
+            this.qm.addQuestion(question);
+        }
+
+        this.questionModal.hide();
+        this.renderQuestionList();
+        alert(id ? '题目编辑成功！' : '题目添加成功！');
+    }
+
+    onCheckAll() {
+        const checked = this.checkAll?.checked;
+        const checkboxes = document.querySelectorAll('#question-table-body input[type="checkbox"]');
+        checkboxes.forEach(cb => {
+            cb.checked = checked;
+        });
+    }
+
+    onDeleteQuestion() {
+        const checkboxes = document.querySelectorAll('#question-table-body input[type="checkbox"]:checked');
+        if (checkboxes.length === 0) {
+            alert('请选择要删除的题目！');
+            return;
+        }
+
+        if (!confirm(`确定要删除选中的 ${checkboxes.length} 道题目吗？子题会被级联删除！`)) {
+            return;
+        }
+
+        const ids = Array.from(checkboxes).map(cb => parseInt(cb.value));
+        const deleteCount = this.qm.deleteQuestion(ids);
+
+        alert(`成功删除 ${deleteCount} 道题目（含级联删除的子题）！`);
+        this.renderQuestionList();
+    }
+
+    renderQuestionList() {
+        const subject = this.manageSubject?.value || 'all';
+        const type = this.manageType?.value || 'all';
+        const keyword = this.manageKeyword?.value || '';
+
+        const questions = this.qm.queryQuestions({ subject, type, keyword });
+        
+        if (!this.questionTableBody) return;
+        this.questionTableBody.innerHTML = '';
+
+        if (questions.length === 0) {
+            this.questionTableBody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">暂无题目数据</td></tr>';
+            return;
+        }
+
+        questions.forEach(question => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="checkbox" class="form-check-input" value="${question.id}"></td>
+                <td>${question.id || ''}</td>
+                <td>${question.subject || ''}</td>
+                <td>${question.type || ''}</td>
+                <td>${question.parentId || 0}</td>
+                <td>${question.content.substring(0, 50)}${question.content.length > 50 ? '...' : ''}</td>
+                <td>${question.correctAnswer || '-'}</td>
+                <td>
+                    <button class="btn btn-sm btn-primary edit-btn" data-id="${question.id}">
+                        <i class="fa fa-edit"></i> 编辑
+                    </button>
+                </td>
+            `;
+            this.questionTableBody.appendChild(tr);
+        });
+
+        // 绑定编辑按钮事件
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = e.target.closest('.edit-btn').dataset.id;
+                this.onEditQuestion(id);
+            });
+        });
+    }
+
+    renderWrongStats(isStatsPanel = false) {
+        const stats = this.qm.getWrongStats();
+        const targetEl = isStatsPanel ? this.statsWrong : this.wrongStats;
+        
+        if (!targetEl) return;
+        targetEl.innerHTML = '';
+
+        if (Object.keys(stats).length === 0) {
+            targetEl.innerHTML = '<p class="text-muted text-center">暂无错题数据</p>';
+            return;
+        }
+
+        const statsHtml = [];
+        statsHtml.push('<div class="row">');
+        
+        Object.keys(stats).forEach(subject => {
+            const subjectStat = stats[subject];
+            statsHtml.push(`
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light p-3">
+                        <h6 class="text-danger mb-2">${subject}（共${subjectStat.count}道错题）</h6>
+                        <div class="ms-3">
+                            ${Object.keys(subjectStat.types).map(type => 
+                                `<p class="mb-1"><small>${type}：${subjectStat.types[type]}道</small></p>`
+                            ).join('')}
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+        
+        statsHtml.push('</div>');
+        targetEl.innerHTML = statsHtml.join('');
+    }
+
+    renderTimeStats() {
+        const stats = this.qm.getTimeStats();
+        
+        if (!this.statsTime || !stats) {
+            this.statsTime.innerHTML = '<p class="text-muted text-center">暂无用时数据</p>';
+            return;
+        }
+
+        const statsHtml = [];
+        statsHtml.push(`
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <div class="card bg-light p-3">
+                        <h6 class="text-primary mb-2">总练习统计</h6>
+                        <p class="mb-1"><small>总答题数：${stats.totalQuestions}道</small></p>
+                        <p class="mb-1"><small>总用时：${stats.totalPracticeTime}秒</small></p>
+                        <p class="mb-0"><small>平均每题用时：${stats.overallAvgTime}秒</small></p>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-light p-3">
+                        <h6 class="text-primary mb-2">分科目统计</h6>
+                        ${Object.keys(stats.subjectStats).map(subject => {
+                            const s = stats.subjectStats[subject];
+                            return `<p class="mb-1"><small>${subject}：${s.totalQuestions}道 / 平均${s.avgTime}秒</small></p>`;
+                        }).join('')}
+                    </div>
+                </div>
+            </div>
+        `);
+        
+        this.statsTime.innerHTML = statsHtml.join('');
+    }
+
+    renderPracticeRecords() {
+        const records = this.qm.getPracticeRecords();
+        
+        if (!this.practiceRecords) return;
+        this.practiceRecords.innerHTML = '';
+
+        if (records.length === 0) {
+            this.practiceRecords.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">暂无刷题记录</td></tr>';
+            return;
+        }
+
+        records.forEach(record => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${record.time || ''}</td>
+                <td>${record.subject || ''}</td>
+                <td>${record.type || ''}</td>
+                <td>${record.total || 0}</td>
+                <td>${record.correct || 0}</td>
+                <td>${record.accuracy || '0.00'}%</td>
+                <td>${record.totalTime || 0}秒</td>
+                <td>${record.avgTime || 0.0}秒</td>
+            `;
+            this.practiceRecords.appendChild(tr);
+        });
+    }
+}
+
+// 初始化应用
+const qm = new QuestionManager();
+const renderer = new PageRenderer(qm);
+</script>
+</body>
+</html>
